@@ -6,6 +6,7 @@ import base64
 import asyncio
 import edge_tts   # pip install edge-tts
 
+
 # ---------- TTS helper functions ----------
 
 def pyttsx3_to_bytes(text, rate=175, volume=0.9, voice_id=None, ext="mp3"):
@@ -13,7 +14,7 @@ def pyttsx3_to_bytes(text, rate=175, volume=0.9, voice_id=None, ext="mp3"):
     Local/offline TTS using system voices via pyttsx3.
 
     save_to_file() needs a real filename, so we write to a temp file
-    then read it back into memory.[web:34][web:45]
+    then read it back into memory.
     """
     engine = pyttsx3.init()
     engine.setProperty("rate", rate)
@@ -39,14 +40,19 @@ async def _edge_tts_save_async(text, voice, filepath):
     Async Edge‑TTS call to save MP3.
 
     Edge‑TTS exposes Microsoft’s cloud neural voices, e.g.
-    'en-US-JennyNeural', 'en-US-GuyNeural'.[web:48][web:96]
+    'en-US-JennyNeural', 'en-US-GuyNeural'.
     """
     communicate = edge_tts.Communicate(text, voice)
     await communicate.save(filepath)
 
 
 def edge_tts_to_bytes(text, voice="en-US-JennyNeural", ext="mp3"):
-    """Blocking wrapper around Edge‑TTS that returns audio bytes."""
+    """
+    Blocking wrapper around Edge‑TTS that returns audio bytes.
+
+    The default Edge‑TTS format is a standard MP3 stream that mobile
+    browsers can play when labeled with MIME type audio/mpeg.
+    """
     with tempfile.NamedTemporaryFile(delete=False, suffix=f".{ext}") as tmp:
         tmp_name = tmp.name
 
@@ -60,7 +66,7 @@ def edge_tts_to_bytes(text, voice="en-US-JennyNeural", ext="mp3"):
 
 
 def get_download_link(audio_bytes, filename="speech.mp3", mime="audio/mpeg"):
-    """Create an HTML download link for the generated audio."""
+    """(Optional) Create an HTML download link for the generated audio."""
     b64 = base64.b64encode(audio_bytes).decode()
     href = f'<a href="data:{mime};base64,{b64}" download="{filename}">📥 Download MP3</a>'
     return href
@@ -72,7 +78,7 @@ st.set_page_config(page_title="Text to Speech", layout="centered")
 st.title("🎙️ Text to Speech Converter")
 st.markdown("Paste your text below and convert it to speech.")
 
-# Initialise session state for text area so Clear works.[web:77][web:87]
+# Initialise session state for text area so Clear works.
 if "text_to_convert" not in st.session_state:
     st.session_state["text_to_convert"] = ""
 
@@ -84,7 +90,7 @@ with st.sidebar:
         "Engine",
         ["Neural (better, online)", "Local (offline)"],
         index=0,
-        help="Neural uses Edge‑TTS online voices; Local uses system voices via pyttsx3."
+        help="Neural uses Edge‑TTS online voices; Local uses system voices via pyttsx3.",
     )
 
     rate = st.slider("Speech Speed", 100, 300, 175)
@@ -103,7 +109,7 @@ with st.sidebar:
         selected_local_voice_id = voices[voice_index].id
         selected_neural_voice = None
     else:
-        # Curated set of high‑quality neural voices.[web:48][web:96]
+        # Curated set of high‑quality neural voices.
         neural_voices = {
             "Jenny (US Female)": "en-US-JennyNeural",
             "Guy (US Male)": "en-US-GuyNeural",
@@ -115,9 +121,11 @@ with st.sidebar:
         selected_neural_voice = neural_voices[label]
         selected_local_voice_id = None
 
+
 # Clear callback
 def clear_text():
     st.session_state["text_to_convert"] = ""
+
 
 # Main text area bound to session_state
 text = st.text_area(
@@ -132,6 +140,7 @@ with col1:
     convert_btn = st.button("🎬 Convert to Speech", use_container_width=True)
 with col2:
     st.button("🗑️ Clear", on_click=clear_text, use_container_width=True)
+
 
 if convert_btn and text.strip():
     with st.spinner("Generating audio..."):
@@ -151,11 +160,23 @@ if convert_btn and text.strip():
                     ext="mp3",
                 )
 
-            st.audio(audio_bytes, format="audio/mp3")
-            st.markdown(
-                get_download_link(audio_bytes, filename="speech.mp3"),
-                unsafe_allow_html=True,
+            # Use standard MIME "audio/mpeg" so iOS Safari/Brave can play it.
+            st.audio(audio_bytes, format="audio/mpeg")
+
+            # Mobile‑friendly download button
+            st.download_button(
+                label="📥 Download MP3",
+                data=audio_bytes,
+                file_name="speech.mp3",
+                mime="audio/mpeg",
             )
+
+            # (Optional) keep the HTML link as an alternative
+            # st.markdown(
+            #     get_download_link(audio_bytes, filename="speech.mp3"),
+            #     unsafe_allow_html=True,
+            # )
+
             st.caption(f"File size: {len(audio_bytes) / 1024:.1f} KB")
         except Exception as e:
             st.error(f"Error while generating audio: {e}")
